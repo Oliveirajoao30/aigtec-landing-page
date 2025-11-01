@@ -1,0 +1,237 @@
+# =========================================
+# AIGTEC - Security Headers Configuration
+# Arquivo .htaccess para Apache/LiteSpeed
+# Hostinger Hosting
+# =========================================
+#
+# Este arquivo implementa headers de segurança HTTP
+# para proteger o site contra várias vulnerabilidades.
+#
+# IMPORTANTE: Este CSP usa 'unsafe-inline' porque os componentes
+# Vision360Diagram e MethodologyTimeline injetam CSS via JavaScript.
+# Quando refatorar o CSS inline, atualize o CSP removendo 'unsafe-inline'.
+#
+# =========================================
+
+<IfModule mod_headers.c>
+
+  # -----------------------------------------
+  # 1. X-Frame-Options
+  # -----------------------------------------
+  # Proteção: Clickjacking
+  # Impede que o site seja embedado em iframes de outros domínios
+  # Valor: DENY (não permite nenhum iframe)
+  # Alternativa: SAMEORIGIN (permite iframe apenas do mesmo domínio)
+
+  Header always set X-Frame-Options "DENY"
+
+
+  # -----------------------------------------
+  # 2. X-Content-Type-Options
+  # -----------------------------------------
+  # Proteção: MIME-type sniffing attacks
+  # Força o browser a respeitar o Content-Type declarado
+  # Previne que arquivos sejam interpretados como algo diferente
+
+  Header always set X-Content-Type-Options "nosniff"
+
+
+  # -----------------------------------------
+  # 3. Referrer-Policy
+  # -----------------------------------------
+  # Proteção: Privacy / Information Leakage
+  # Controla quanto de informação do Referer é enviada
+  # strict-origin-when-cross-origin: Full URL para same-origin, apenas origin para cross-origin
+
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+
+  # -----------------------------------------
+  # 4. Permissions-Policy
+  # -----------------------------------------
+  # Proteção: Acesso não autorizado a APIs sensíveis
+  # Bloqueia acesso a geolocalização, câmera, microfone, etc.
+  # O site não usa essas APIs, então bloqueamos todas
+
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), ambient-light-sensor=(), autoplay=(), encrypted-media=(), fullscreen=(self), picture-in-picture=()"
+
+
+  # -----------------------------------------
+  # 5. Strict-Transport-Security (HSTS)
+  # -----------------------------------------
+  # Proteção: Man-in-the-Middle, Protocol Downgrade Attacks
+  # Força HTTPS por 1 ano (31536000 segundos)
+  # includeSubDomains: Aplica a todos subdomínios também
+  #
+  # ⚠️ ATENÇÃO CRÍTICA:
+  # Só descomente esta linha APÓS confirmar que:
+  # 1. HTTPS está ativo e funcionando perfeitamente
+  # 2. Certificado SSL está instalado
+  # 3. Não há erros de certificado
+  # 4. Todos recursos (CSS, JS, images) carregam via HTTPS
+  #
+  # RISCO: Se ativar sem HTTPS funcionando, site fica inacessível por 1 ano!
+  #
+  # RECOMENDAÇÃO: Comece com max-age=300 (5 minutos) para testar:
+  # Header always set Strict-Transport-Security "max-age=300"
+  # Depois aumente gradualmente para 1 ano.
+
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+
+
+  # -----------------------------------------
+  # 6. Content-Security-Policy (CSP)
+  # -----------------------------------------
+  # Proteção: XSS, Data Injection, Code Injection
+  #
+  # ⚠️ VERSÃO PERMISSIVA (devido ao CSS inline)
+  #
+  # Este CSP usa 'unsafe-inline' porque:
+  # - Vision360Diagram.tsx injeta CSS via document.createElement('style')
+  # - MethodologyTimeline.tsx injeta CSS via document.createElement('style')
+  # - React usa inline scripts
+  #
+  # DIRETIVAS EXPLICADAS:
+  # - default-src 'self': Por padrão, só carrega recursos do próprio domínio
+  # - script-src 'self' 'unsafe-inline': Scripts do domínio + inline (React precisa)
+  # - style-src 'self' 'unsafe-inline' https://fonts.googleapis.com:
+  #     Estilos locais + inline (componentes precisam) + Google Fonts
+  # - font-src 'self' https://fonts.gstatic.com: Fontes locais + Google Fonts
+  # - img-src 'self' data: https:: Imagens locais + data URIs + qualquer HTTPS
+  # - connect-src 'self' https://formspree.io: Fetch/XHR para próprio domínio + Formspree
+  # - frame-ancestors 'none': Não permite iframe (reforça X-Frame-Options)
+  # - base-uri 'self': Previne ataques de base tag injection
+  # - form-action 'self' https://formspree.io: Formulários só para self ou Formspree
+  #
+  # QUANDO REFATORAR O CSS INLINE:
+  # Remova 'unsafe-inline' de script-src e style-src para máxima segurança
+
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://formspree.io; object-src 'none';"
+
+</IfModule>
+
+
+# -----------------------------------------
+# Proteções Adicionais
+# -----------------------------------------
+
+# Prevenir listagem de diretórios
+# Impede que usuários vejam estrutura de pastas
+Options -Indexes
+
+# Desabilitar Server Signature
+# Oculta versão do Apache nos headers e páginas de erro
+ServerSignature Off
+
+# Proteger arquivos sensíveis
+# Bloqueia acesso a arquivos que começam com ponto (como .htaccess, .env, .git)
+<FilesMatch "^\.">
+  <IfVersion < 2.4>
+    Order allow,deny
+    Deny from all
+  </IfVersion>
+  <IfVersion >= 2.4>
+    Require all denied
+  </IfVersion>
+</FilesMatch>
+
+# Proteger arquivos de configuração específicos
+<FilesMatch "^(package\.json|package-lock\.json|tsconfig\.json|vite\.config\.ts|\.env|\.env\.local)$">
+  <IfVersion < 2.4>
+    Order allow,deny
+    Deny from all
+  </IfVersion>
+  <IfVersion >= 2.4>
+    Require all denied
+  </IfVersion>
+</FilesMatch>
+
+
+# -----------------------------------------
+# Configurações de Cache (Opcional)
+# -----------------------------------------
+# Melhora performance do site com cache adequado
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+
+  # Imagens: cache por 1 ano
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/gif "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType image/x-icon "access plus 1 year"
+
+  # CSS e JavaScript: cache por 1 mês
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+  ExpiresByType text/javascript "access plus 1 month"
+
+  # Fontes: cache por 1 ano
+  ExpiresByType font/woff "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType application/font-woff "access plus 1 year"
+  ExpiresByType application/font-woff2 "access plus 1 year"
+
+  # HTML: cache por 1 hora (para permitir atualizações rápidas)
+  ExpiresByType text/html "access plus 1 hour"
+</IfModule>
+
+
+# -----------------------------------------
+# Compressão GZIP (Opcional)
+# -----------------------------------------
+# Reduz tamanho de arquivos transferidos (melhora velocidade)
+
+<IfModule mod_deflate.c>
+  # Comprimir HTML, CSS, JavaScript, Text, XML
+  AddOutputFilterByType DEFLATE text/html
+  AddOutputFilterByType DEFLATE text/css
+  AddOutputFilterByType DEFLATE text/javascript
+  AddOutputFilterByType DEFLATE application/javascript
+  AddOutputFilterByType DEFLATE application/x-javascript
+  AddOutputFilterByType DEFLATE text/xml
+  AddOutputFilterByType DEFLATE application/xml
+  AddOutputFilterByType DEFLATE application/json
+  AddOutputFilterByType DEFLATE text/plain
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+
+# -----------------------------------------
+# Redirect HTTP para HTTPS (Opcional)
+# -----------------------------------------
+# ⚠️ Só descomente APÓS confirmar que HTTPS está funcionando!
+#
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} off
+#   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>
+
+
+# -----------------------------------------
+# Fim do arquivo .htaccess
+# -----------------------------------------
+#
+# CHECKLIST DE ATIVAÇÃO:
+# [ ] Arquivo colocado na pasta public/
+# [ ] Build do projeto executado (npm run build)
+# [ ] .htaccess copiado para dist/
+# [ ] Upload para servidor Hostinger
+# [ ] Site testado e funcionando
+# [ ] Headers verificados com curl ou securityheaders.com
+# [ ] DevTools Console verificado (sem erros CSP)
+# [ ] HTTPS confirmado funcionando
+# [ ] HSTS descomentado e testado (começar com max-age=300)
+#
+# SUPORTE:
+# Se encontrar erros, verifique:
+# 1. mod_headers está ativo no servidor
+# 2. mod_expires está ativo (se usar cache)
+# 3. mod_deflate está ativo (se usar compressão)
+# 4. Sintaxe do arquivo está correta
+#
+# Documentação: https://httpd.apache.org/docs/2.4/mod/mod_headers.html
+#
